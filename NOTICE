@@ -1,0 +1,16 @@
+Sparkrun TUI
+Copyright 2026 Spark Arena
+
+The initial terminal UI (app.py, logs.py, colorize.py) and its regression tests
+were extracted and adapted from Sparkrun, Copyright 2026 Spark Arena, licensed under
+the Apache License, Version 2.0.
+Source: https://github.com/spark-arena/sparkrun
+Revision: d54423cef9419751ecc19db7e0e63118f1aecdc1
+Original paths: src/sparkrun/cli/_monitor_{tui,logs,colorize}.py,
+tests/test_live_monitor.py, tests/test_monitor_{logs,colorize}.py.
+Changes include package-local UI imports, public application-profile access,
+and a plugin-owned command and release package.
+
+The development environment workflow is adapted from OCI Relay,
+Copyright 2026 Spark Arena, under the Apache License, Version 2.0.
+Source: https://github.com/spark-arena/oci-relay

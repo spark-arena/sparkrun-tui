@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sparkrun-tui"
+version = "0.1.0"
+description = "Interactive cluster monitoring and workload logs for Sparkrun"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{name = "Spark Arena"}]
+dependencies = [
+    "sparkrun>=0.4.0,<0.5",
+    "textual>=8.2.5,<9",
+    "rich>=14,<15",
+    "click>=8,<9",
+]
+
+[project.urls]
+Repository = "https://github.com/spark-arena/sparkrun-tui"
+Issues = "https://github.com/spark-arena/sparkrun-tui/issues"
+
+[project.optional-dependencies]
+test = ["pytest>=9,<10", "pytest-timeout>=2.4,<3", "ruff==0.16.6"]
+
+[project.entry-points."sparkrun.plugins"]
+tui = "sparkrun_tui"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+timeout = 120
+faulthandler_timeout = 60
+
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B"]
