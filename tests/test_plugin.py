@@ -35,6 +35,8 @@ def cli(env, *args):
 
 
 def test_metadata_matches_managed_contract():
+    from packaging.requirements import Requirement
+    from packaging.specifiers import SpecifierSet
     from sparkrun.core.plugin_manifest import read_manifest
     from sparkrun.core.plugin_compatibility import HostSnapshot, evaluate_plugin_compatibility
     import sparkrun_tui
@@ -44,7 +46,23 @@ def test_metadata_matches_managed_contract():
     assert manifest.plugin_api == 1 and manifest.name == "tui"
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     assert project["entry-points"]["sparkrun.plugins"][manifest.name] == manifest.module
+    core = next(req for req in map(Requirement, project["dependencies"]) if req.name == "sparkrun")
+    assert core.specifier == SpecifierSet(manifest.to_dict()["requires_sparkrun"]) == SpecifierSet(">=0.4.2,<0.5")
     assert evaluate_plugin_compatibility(manifest.to_dict(), HostSnapshot.current()).status == "compatible"
+
+
+@pytest.mark.parametrize(
+    "version,expected",
+    [("0.4.0", "incompatible"), ("0.4.1", "incompatible"), ("0.4.2", "compatible"), ("0.5.0", "incompatible")],
+)
+def test_core_version_compatibility(version, expected):
+    from dataclasses import replace
+    from sparkrun.core.plugin_manifest import read_manifest
+    from sparkrun.core.plugin_compatibility import HostSnapshot, evaluate_plugin_compatibility
+
+    host = replace(HostSnapshot.current(), core_version=version)
+    result = evaluate_plugin_compatibility(read_manifest(ROOT).to_dict(), host)
+    assert result.status == expected, result.reasons
 
 
 def test_actual_plugin_bootstrap_stays_console_free(cli_env):
@@ -60,7 +78,18 @@ commands = [spec for spec in registered_cli_commands() if spec.name == 'tui']
 assert len(commands) == 1
 assert 'click' not in sys.modules
 assert 'textual' not in sys.modules
-assert 'sparkrun_tui.app' not in sys.modules
+assert not any('sparkrun_tui.' + name in sys.modules for name in ('app', 'logs', 'colorize', 'metrics', 'recipes'))
+"""
+    result = subprocess.run([sys.executable, "-c", code], env=cli_env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_ui_modules_are_owned_by_plugin(cli_env):
+    code = """
+import sys
+import sparkrun_tui.app
+assert all('sparkrun_tui.' + name in sys.modules for name in ('app', 'logs', 'colorize', 'metrics', 'recipes'))
+assert not any(name.startswith('sparkrun.cli._monitor_') for name in sys.modules)
 """
     result = subprocess.run([sys.executable, "-c", code], env=cli_env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr

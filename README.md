@@ -5,7 +5,7 @@ logs. It adds `sparkrun tui` using the UI extracted from `sparkrun cluster monit
 The plugin owns the Textual app, log viewer, and runtime log colorizers; Sparkrun
 continues to own telemetry, workload status, transport, and log APIs.
 
-This is a local prototype targeting Sparkrun **0.4.x** and plugin API **1**.
+This is a local prototype requiring Sparkrun **>=0.4.2,<0.5** and plugin API **1**.
 The original `cluster monitor` command remains available in core, including
 `--simple` and `--json`. This repository does not modify the Sparkrun checkout.
 
@@ -28,8 +28,18 @@ The new command accepts `--hosts` / `-H`, `--hosts-file`, `--cluster`,
 `--interval` / `-i`, `--backend`, `--dry-run`, and `--version`.
 Omitting a target uses the same cluster/host defaults as core commands.
 
-Select a node with Enter to browse workload logs; press `d` to dump logs and
-`q` to quit. Sampling intervals must be at least one second.
+Select a node with Enter to browse its workloads. From the host or workload
+list, press `r` to browse recipes, filter by runtime or registry, and launch with
+editable parameters after placement and memory checks. Enable **All registries**
+to include registries hidden from default searches. A successful launch opens
+its logs automatically.
+
+In the workload list, Enter opens logs, `d` dumps logs, and `k` opens a stop
+confirmation. Logs wrap by default and show runtime metric sparklines when the
+engine emits supported statistics (vLLM, SGLang, llama.cpp, and TensorFold).
+Node stats and sparklines adapt to the terminal width. Press `q` to close the
+current view or quit. Sampling intervals must be at least one second; runtime
+log metrics are collected when workloads first appear and then every 30 seconds.
 
 ```sh
 sparkrun plugins list
@@ -48,7 +58,7 @@ with `--no-update-plugins`.
 
 Managed installation copies the Python source and checks dependencies; it does
 not run pip or install dependencies. The declared Textual, Rich, and Click
-requirements are satisfied by the tested Sparkrun 0.4.0 environment. A future
+requirements are satisfied by the tested Sparkrun 0.4.2 development environment. A future
 plugin release requiring newer UI dependencies will need those installed in the
 host environment first. Separate UI versions do not yet mean isolated dependency
 environments. Installing the same plugin both editably and as a managed plugin
@@ -61,7 +71,8 @@ and [SparkRoute's branch selection](https://github.com/sparksq/sparkrun-sparkrou
 use Bash 4+, Python 3.12+, Git, and `uv`:
 
 ```bash
-# No checkout needed: clone/update Sparkrun's main branch automatically.
+# No checkout needed: use the current Sparkrun 0.4.2 development branch.
+export SPARKRUN_BRANCH=develop-next
 source dev.sh
 sparkrun tui --help
 sparkrun tui --cluster mylab
@@ -109,8 +120,9 @@ state files are not copied. Config snapshots may contain credentials, so `.dev`
 is private and ignored by Git. Normal workload caches remain shared so the UI can
 read existing job metadata. `deactivate` restores the prior shell settings.
 
-The tests cover rendering, themes, log streaming/paging/search/dumps, host
-targeting, cleanup, lazy plugin loading, and development config isolation.
+The tests cover responsive rendering, themes, recipe filtering and launch
+checks, stop confirmations, runtime metrics, log streaming/paging/search/dumps,
+host targeting, cleanup, lazy plugin loading, and development config isolation.
 To exercise the actual managed install/update/rollback path using a Python
 environment containing Sparkrun but **without** the editable TUI:
 
@@ -132,11 +144,20 @@ the UI. The command opens `sparkrun.api.open_live_monitor`; logs use
 `sparkrun.api.open_log_target`. The monitoring session closes even if UI startup
 fails.
 
-The prototype still uses core's monitoring/log data types and job metadata
-reader. `_compat.py` also adapts private shared CLI context/host resolution
-helpers. Those are the remaining coupling points to promote to public frontend
-APIs before widening the current `>=0.4.0,<0.5` compatibility range. The plugin
-never imports core's `_monitor_tui`, `_monitor_logs`, or `_monitor_colorize`.
+The recipe picker uses core's catalog, planning, launch, and stop APIs. Recipe
+resolution, runtime families, overrides, and memory-fit checks also use core
+helpers. The prototype still uses core's monitoring/log data types and job
+metadata reader; `_compat.py` adapts private shared CLI context/host resolution
+helpers. These are coupling points to promote to public frontend APIs before
+widening the current `>=0.4.2,<0.5` compatibility range. The plugin owns all five
+UI modules (`app`, `logs`, `colorize`, `metrics`, and `recipes`) and never imports
+core's `_monitor_*` UI modules.
+
+The UI is synced with Sparkrun 0.4.2 on `develop-next` at `36d8a441`. That is the
+baseline for the accompanying core fixes, including distinct catalog names for
+same-stem recipe variants and quiet launch-time distribution/tuning output.
+Until those changes are released, develop against `SPARKRUN_BRANCH=develop-next`
+or an explicit checkout of that branch.
 
 For a release, update `project.version` in `pyproject.toml` and `__version__` in
 `src/sparkrun_tui/__init__.py`, run the tests and managed smoke check, and publish

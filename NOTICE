@@ -11,6 +11,13 @@ tests/test_live_monitor.py, tests/test_monitor_{logs,colorize}.py.
 Changes include package-local UI imports, public application-profile access,
 and a plugin-owned command and release package.
 
+The UI and regression tests were subsequently synchronized with Sparkrun
+develop-next at revision 36d8a4419a87d017eeda35d8312784ea518fdf55.
+This includes src/sparkrun/cli/_monitor_{tui,logs,colorize,metrics,recipes}.py,
+tests/test_live_monitor.py (UI tests only), and
+tests/test_monitor_{logs,colorize,metrics,recipes}.py. The metrics and recipes
+modules are adapted as sparkrun_tui.metrics and sparkrun_tui.recipes.
+
 The development environment workflow is adapted from OCI Relay,
 Copyright 2026 Spark Arena, under the Apache License, Version 2.0.
 Source: https://github.com/spark-arena/oci-relay

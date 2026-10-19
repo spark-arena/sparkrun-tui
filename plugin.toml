@@ -2,5 +2,5 @@ schema = 1
 name = "tui"
 module = "sparkrun_tui"
 repository = "https://github.com/spark-arena/sparkrun-tui.git"
-sparkrun = ">=0.4.0,<0.5"
+sparkrun = ">=0.4.2,<0.5"
 source = "src/sparkrun_tui"

@@ -16,10 +16,11 @@ from ._compat import resolve_target
 @click.version_option(version=__version__, prog_name="sparkrun-tui")
 @click.pass_context
 def tui(ctx, hosts, hosts_file, cluster_name, interval, backend, dry_run):
-    """Monitor cluster resources and browse workload logs interactively.
+    """Monitor cluster resources, launch recipes, and browse workload logs.
 
     Uses the configured default cluster or hosts when no target is supplied.
-    Select a node with Enter to view logs, press d to dump logs, and q to quit.
+    Press r to browse and launch recipes. Select a node with Enter to browse
+    workloads; press k to stop a workload, d to dump logs, and q to quit.
 
     Examples:
 
