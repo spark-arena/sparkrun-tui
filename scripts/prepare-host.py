@@ -11,8 +11,8 @@ import sys
 REPOSITORY = "https://github.com/spark-arena/sparkrun.git"
 
 
-def git(*args: str) -> str:
-    result = subprocess.run(["git", *args], capture_output=True, text=True, timeout=120)
+def git(*args: str, timeout: int = 120) -> str:
+    result = subprocess.run(["git", *args], capture_output=True, text=True, timeout=timeout)
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or "Git command failed: " + " ".join(args))
     return result.stdout.strip()
@@ -35,22 +35,26 @@ def prepare_host(project: Path, *, checkout: str = "", branch: str = "main", rep
         raise ValueError("Invalid SPARKRUN_BRANCH: " + branch) from exc
 
     selected = project.resolve() / ".dev" / "sparkrun"
-    if selected.is_symlink() or (selected.exists() and not (selected / ".git").is_dir()):
+    has_clone = (selected / ".git").is_dir()
+    # Git can clone into an existing empty directory, including after a failed setup.
+    if selected.is_symlink() or (
+        selected.exists() and not has_clone and (not selected.is_dir() or any(selected.iterdir()))
+    ):
         raise ValueError("Managed host path must be a clone; use SPARKRUN_CHECKOUT for an existing worktree: " + str(selected))
-    if selected.exists():
+    if has_clone:
         origin = git("-C", str(selected), "config", "--get", "remote.origin.url")
         if origin != repository:
             raise ValueError("Managed Sparkrun origin differs from " + repository + "; use SPARKRUN_CHECKOUT for another source")
         if git("-C", str(selected), "status", "--porcelain"):
             raise ValueError("Managed Sparkrun checkout has local changes; commit or move edits before refreshing: " + str(selected))
         print("Fetching Sparkrun branch " + branch + " ...", file=sys.stderr)
-        # Fetch exactly a branch, even if the first clone tracked a different one.
-        git("-C", str(selected), "fetch", "--no-tags", "origin", "refs/heads/" + branch)
+        # Fetch only the branch tip, even if the first clone tracked a different branch.
+        git("-C", str(selected), "fetch", "--depth", "1", "--no-tags", "origin", "refs/heads/" + branch, timeout=600)
         git("-C", str(selected), "switch", "--detach", "FETCH_HEAD")
     else:
         selected.parent.mkdir(parents=True, exist_ok=True)
         print("Cloning Sparkrun branch " + branch + " ...", file=sys.stderr)
-        git("clone", "--single-branch", "--branch", branch, "--", repository, str(selected))
+        git("clone", "--depth", "1", "--single-branch", "--branch", branch, "--", repository, str(selected), timeout=600)
     return selected
 
 

@@ -88,8 +88,9 @@ command. Editing UI source takes effect on the next launch.
 Without `SPARKRUN_CHECKOUT`, it manages a clone of
 `https://github.com/spark-arena/sparkrun.git` in `.dev/sparkrun`.
 `SPARKRUN_BRANCH` selects the branch, defaulting to `main`. Each sourcing fetches
-that branch and selects its latest commit, including when switching branches in
-an already active shell:
+that branch and selects its latest commit. Cloning and fetching use `--depth 1`
+to download only the latest snapshot, including when switching branches in an
+already active shell:
 
 ```bash
 export SPARKRUN_BRANCH=develop-next  # or another compatible alpha/beta branch

@@ -49,16 +49,34 @@ def upstream(tmp_path):
 
 def test_default_main_updates_and_switches_branches(tmp_path, upstream):
     project = tmp_path / "plugin"
-    selected = host.prepare_host(project, repository=str(upstream))
+    repository = upstream.as_uri()  # file:// exercises shallow Git transfers instead of local-copy optimization.
+    selected = host.prepare_host(project, repository=repository)
     assert selected == project / ".dev/sparkrun"
     assert (selected / "version.txt").read_text() == "main"
+    assert git(selected, "rev-parse", "--is-shallow-repository") == "true"
     revision = commit(upstream, "new main")
-    host.prepare_host(project, repository=str(upstream))
+    host.prepare_host(project, repository=repository)
     assert git(selected, "rev-parse", "HEAD") == revision
-    host.prepare_host(project, branch="release/beta", repository=str(upstream))
+    assert git(selected, "rev-list", "--count", "HEAD") == "1"
+    host.prepare_host(project, branch="release/beta", repository=repository)
     assert (selected / "version.txt").read_text() == "beta"
-    host.prepare_host(project, repository=str(upstream))
+    assert git(selected, "rev-list", "--count", "HEAD") == "1"
+    host.prepare_host(project, repository=repository)
     assert (selected / "version.txt").read_text() == "new main"
+    assert git(selected, "rev-list", "--count", "HEAD") == "1"
+
+
+@pytest.mark.parametrize("branch", ["main", "release/beta"])
+def test_existing_empty_directory_is_cloned(tmp_path, upstream, branch):
+    managed = tmp_path / ".dev/sparkrun"
+    managed.mkdir(parents=True)
+
+    selected = host.prepare_host(tmp_path, branch=branch, repository=upstream.as_uri())
+
+    assert selected == managed
+    assert (managed / ".git").is_dir()
+    assert git(managed, "rev-parse", "HEAD") == git(upstream, "rev-parse", "refs/heads/" + branch)
+    assert git(managed, "rev-list", "--count", "HEAD") == "1"
 
 
 def test_explicit_checkout_wins_without_git_changes(tmp_path, upstream, monkeypatch):
@@ -126,10 +144,27 @@ def test_existing_non_git_directory_is_not_replaced(tmp_path):
     assert (managed / "work").read_text() == "preserve"
 
 
-def test_source_switches_branches_and_preserves_caller_inputs(tmp_path, upstream):
+def test_managed_symlink_to_empty_directory_is_not_replaced(tmp_path):
+    target = tmp_path / "other-checkout"
+    target.mkdir()
+    managed = tmp_path / ".dev/sparkrun"
+    managed.parent.mkdir()
+    managed.symlink_to(target, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="must be a clone"):
+        host.prepare_host(tmp_path)
+
+    assert managed.is_symlink()
+    assert not list(target.iterdir())
+
+
+@pytest.mark.parametrize("existing_empty_dir", [False, True])
+def test_source_switches_branches_and_preserves_caller_inputs(tmp_path, upstream, existing_empty_dir):
     """Exercise real Git and shell activation; stub only package installation."""
     project = tmp_path / "plugin with spaces"
     (project / "scripts").mkdir(parents=True)
+    if existing_empty_dir:
+        (project / ".dev/sparkrun").mkdir(parents=True)
     shutil.copyfile(ROOT / "dev.sh", project / "dev.sh")
     shutil.copyfile(ROOT / "scripts/prepare-host.py", project / "scripts/prepare-host.py")
     venv.EnvBuilder(with_pip=False).create(project / ".venv")
@@ -160,7 +195,7 @@ def test_source_switches_branches_and_preserves_caller_inputs(tmp_path, upstream
         SPARKRUN_NO_INSTALLED_PLUGINS="1",
         # Git keeps the official origin URL but fetches this local fixture.
         GIT_CONFIG_COUNT="1",
-        GIT_CONFIG_KEY_0="url." + str(upstream) + ".insteadOf",
+        GIT_CONFIG_KEY_0="url." + upstream.as_uri() + ".insteadOf",
         GIT_CONFIG_VALUE_0=host.REPOSITORY,
     )
     script = r"""
@@ -176,6 +211,7 @@ export SPARKRUN_BRANCH=release/beta
 source "$PROJECT/dev.sh"
 [[ ! -v SPARKRUN_CHECKOUT ]]
 [[ "$(cat "$PROJECT/.dev/sparkrun/version.txt")" == beta ]]
+[[ "$(git -C "$PROJECT/.dev/sparkrun" rev-list --count HEAD)" == 1 ]]
 printf 'local edits' > "$PROJECT/.dev/sparkrun/version.txt"
 export SPARKRUN_CHECKOUT="$UPSTREAM"
 source "$PROJECT/dev.sh"
