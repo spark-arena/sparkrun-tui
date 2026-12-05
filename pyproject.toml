@@ -14,7 +14,7 @@ authors = [{name = "Spark Arena"}]
 dependencies = [
     "sparkrun>=0.4.4,<0.5",
     "textual>=8.2.5,<9",
-    "rich>=14,<15",
+    "rich>=14,<16",
     "click>=8,<9",
 ]
 

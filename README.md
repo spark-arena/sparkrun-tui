@@ -73,9 +73,9 @@ with `--no-update-plugins`.
 
 Managed installation copies the Python source and checks dependencies; it does
 not run pip or install dependencies. The declared Textual, Rich, and Click
-requirements are satisfied by the tested Sparkrun 0.4.4 development environment. A future
-plugin release requiring newer UI dependencies will need those installed in the
-host environment first. Separate UI versions do not yet mean isolated dependency
+requirements are satisfied by the tested Sparkrun 0.4.4 development environment.
+The plugin supports Rich 14 and 15. A future plugin release requiring newer UI
+dependencies will need those installed in the host environment first. Separate UI versions do not yet mean isolated dependency
 environments. Installing the same plugin both editably and as a managed plugin
 in one Python environment is rejected by Sparkrun.
 

@@ -72,6 +72,18 @@ def test_core_version_compatibility(version, expected):
     assert result.status == expected, result.reasons
 
 
+@pytest.mark.parametrize("version,expected", [("14.3.4", "compatible"), ("15.0.0", "compatible"), ("16.0.0", "incompatible")])
+def test_rich_version_compatibility(version, expected):
+    from dataclasses import replace
+    from sparkrun.core.plugin_manifest import read_manifest
+    from sparkrun.core.plugin_compatibility import HostSnapshot, evaluate_plugin_compatibility
+
+    host = HostSnapshot.current()
+    host = replace(host, packages={**host.packages, "rich": version})
+    result = evaluate_plugin_compatibility(read_manifest(ROOT).to_dict(), host)
+    assert result.status == expected, result.reasons
+
+
 def test_actual_plugin_bootstrap_stays_console_free(cli_env):
     code = """
 import sys
