@@ -1,20 +1,26 @@
 # Sparkrun TUI
 
 An independently released plugin for interactive cluster monitoring and workload
-logs. It adds `sparkrun tui` using the UI extracted from `sparkrun cluster monitor`.
+logs. When enabled, it supplies the interactive `sparkrun cluster monitor` UI
+and adds `sparkrun tui` as a shortcut.
 The plugin owns the Textual app, log viewer, and runtime log colorizers; Sparkrun
 continues to own telemetry, workload status, transport, and log APIs.
 
-The plugin requires Sparkrun **>=0.4.2,<0.5** and plugin API **1**.
-The original `cluster monitor` command remains available in core, including
-`--simple` and `--json`. This repository does not modify the Sparkrun checkout.
+The plugin requires Sparkrun **>=0.4.4,<0.5** and plugin API **1**.
+Core retains `cluster monitor --simple`, `--json`, and `--dry-run`. Disabling or
+removing the plugin restores core's built-in interactive UI. This repository
+does not modify the Sparkrun checkout.
 
 ## Install and use
 
-Install from the public repository through Sparkrun's managed plugin flow:
+Sparkrun 0.4.4 on the alpha channel automatically installs, trusts, and enables
+this plugin through its default plugin catalog. Other channels can install it
+explicitly from the public repository:
 
 ```sh
 sparkrun plugins add https://github.com/spark-arena/sparkrun-tui --enable
+sparkrun cluster monitor
+sparkrun cluster monitor --cluster mylab
 sparkrun tui
 sparkrun tui --cluster mylab
 sparkrun tui --hosts spark-1,spark-2 --interval 5
@@ -24,7 +30,7 @@ sparkrun tui --cluster mylab --dry-run
 Accept the source trust prompt on first install. The `--enable` option enables
 the plugin, including if you previously disabled it. For reviewed noninteractive
 installs, add `--trust` to supply source consent.
-The new command accepts `--hosts` / `-H`, `--hosts-file`, `--cluster`,
+The `tui` shortcut accepts `--hosts` / `-H`, `--hosts-file`, `--cluster`,
 `--interval` / `-i`, `--backend`, `--dry-run`, and `--version`.
 Omitting a target uses the same cluster/host defaults as core commands.
 
@@ -67,7 +73,7 @@ with `--no-update-plugins`.
 
 Managed installation copies the Python source and checks dependencies; it does
 not run pip or install dependencies. The declared Textual, Rich, and Click
-requirements are satisfied by the tested Sparkrun 0.4.3 development environment. A future
+requirements are satisfied by the tested Sparkrun 0.4.4 development environment. A future
 plugin release requiring newer UI dependencies will need those installed in the
 host environment first. Separate UI versions do not yet mean isolated dependency
 environments. Installing the same plugin both editably and as a managed plugin
@@ -147,19 +153,21 @@ change this repo's Git history or the user's configuration.
 
 ## Compatibility boundary and release
 
-`register(v)` uses the public `sparkrun.plugins.register_cli_command` hook and a
-lazy loader. Recursive submodule scanning is disabled, so API bootstrap does not
+`register(v)` uses the public `sparkrun.plugins.register_monitor_ui` hook for
+interactive `cluster monitor` and `register_cli_command` for the lazy `tui`
+shortcut. Recursive submodule scanning is disabled, so API bootstrap does not
 import Click or Textual through this plugin. Help and dry-run also avoid loading
-the UI. The command opens `sparkrun.api.open_live_monitor`; logs use
-`sparkrun.api.open_log_target`. The monitoring session closes even if UI startup
-fails.
+the UI. Core opens and closes the `cluster monitor` session; the callback uses
+the supplied `MonitorUIContext` without opening another session. The `tui`
+shortcut opens `sparkrun.api.open_live_monitor` and calls the same adapter. Logs
+use `sparkrun.api.open_log_target`. Sessions close even if UI startup fails.
 
 The recipe picker uses core's catalog, planning, launch, and stop APIs. Recipe
 resolution, runtime families, overrides, and memory-fit checks also use core
 helpers. The plugin uses core's monitoring/log data types and job
 metadata reader; `_compat.py` adapts private shared CLI context/host resolution
 helpers. These are coupling points to promote to public frontend APIs before
-widening the current `>=0.4.2,<0.5` compatibility range. The plugin owns all five
+widening the current `>=0.4.4,<0.5` compatibility range. The plugin owns all five
 UI modules (`app`, `logs`, `colorize`, `metrics`, and `recipes`) and never imports
 core's `_monitor_*` UI modules.
 
@@ -167,9 +175,8 @@ The UI is synced with the Sparkrun 0.4.3 checkout at `8913c94d`.
 It includes scheduler-plan reuse, recipe trust disclosure, plain-text rendering
 of recipe content, post-launch lifecycle handling, and safe shutdown while
 background work is running. To develop against the same core code, set
-`SPARKRUN_CHECKOUT` to that checkout. The declared minimum remains 0.4.2;
-the planning, lifecycle, trust, and shutdown regressions also pass against the
-existing 0.4.2 development environment.
+`SPARKRUN_CHECKOUT` to a checkout that includes those UI changes and the monitor
+UI hook introduced in 0.4.4. The plugin now requires 0.4.4 for monitor registration.
 
 For a release, update `project.version` in `pyproject.toml` and `__version__` in
 `src/sparkrun_tui/__init__.py`, run the tests and managed smoke check, and publish

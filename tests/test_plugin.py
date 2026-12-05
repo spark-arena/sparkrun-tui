@@ -47,13 +47,20 @@ def test_metadata_matches_managed_contract():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     assert project["entry-points"]["sparkrun.plugins"][manifest.name] == manifest.module
     core = next(req for req in map(Requirement, project["dependencies"]) if req.name == "sparkrun")
-    assert core.specifier == SpecifierSet(manifest.to_dict()["requires_sparkrun"]) == SpecifierSet(">=0.4.2,<0.5")
+    assert core.specifier == SpecifierSet(manifest.to_dict()["requires_sparkrun"]) == SpecifierSet(">=0.4.4,<0.5")
     assert evaluate_plugin_compatibility(manifest.to_dict(), HostSnapshot.current()).status == "compatible"
 
 
 @pytest.mark.parametrize(
     "version,expected",
-    [("0.4.0", "incompatible"), ("0.4.1", "incompatible"), ("0.4.2", "compatible"), ("0.5.0", "incompatible")],
+    [
+        ("0.4.0", "incompatible"),
+        ("0.4.1", "incompatible"),
+        ("0.4.2", "incompatible"),
+        ("0.4.3", "incompatible"),
+        ("0.4.4", "compatible"),
+        ("0.5.0", "incompatible"),
+    ],
 )
 def test_core_version_compatibility(version, expected):
     from dataclasses import replace
@@ -71,11 +78,14 @@ import sys
 from sparkrun.application import initialize
 from sparkrun.core.installed_plugins import installed_plugin_inventory
 from sparkrun.core.cli_registry import registered_cli_commands
+from sparkrun.core.monitor_ui import registered_monitor_ui
+import sparkrun_tui
 initialize()
 row, = [row for row in installed_plugin_inventory() if row.name == 'tui']
 assert row.loaded and row.selected and not row.failure, row
 commands = [spec for spec in registered_cli_commands() if spec.name == 'tui']
 assert len(commands) == 1
+assert registered_monitor_ui() is sparkrun_tui._run_monitor
 assert 'click' not in sys.modules
 assert 'textual' not in sys.modules
 assert not any('sparkrun_tui.' + name in sys.modules for name in ('app', 'logs', 'colorize', 'metrics', 'recipes'))
@@ -149,7 +159,15 @@ def test_config_default_hosts(cli_env):
     assert "h5" in result.stdout
 
 
-@pytest.mark.parametrize("args", [["tui", "--help"], ["tui", "--hosts", "h1", "--dry-run"]])
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["tui", "--help"],
+        ["tui", "--hosts", "h1", "--dry-run"],
+        ["cluster", "monitor", "--help"],
+        ["cluster", "monitor", "--hosts", "h1", "--dry-run"],
+    ],
+)
 def test_help_and_dry_run_do_not_import_textual(cli_env, args):
     code = """
 import json, sys
@@ -162,3 +180,75 @@ assert 'sparkrun_tui.app' not in sys.modules
 """
     result = subprocess.run([sys.executable, "-c", code, json.dumps(args)], env=cli_env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("failure", [False, True])
+def test_cluster_monitor_uses_plugin_app_and_core_session_cleanup(cli_env, failure):
+    code = """
+import sys
+from unittest.mock import Mock, patch
+from click.testing import CliRunner
+from sparkrun.cli import main
+from sparkrun.core.monitor_ui import registered_monitor_ui
+import sparkrun_tui
+session = Mock()
+with patch('sparkrun.api.open_live_monitor', return_value=session) as opened:
+    with patch('sparkrun_tui.app.ClusterMonitorApp') as app:
+        if sys.argv[1] == 'True':
+            app.return_value.run.side_effect = RuntimeError('UI failed')
+        result = CliRunner().invoke(main, ['cluster', 'monitor', '--hosts', 'h1,h2', '--interval', '5', '--backend', 'bash'])
+        assert result.exit_code == (1 if sys.argv[1] == 'True' else 0), (result.output, result.exception)
+        assert registered_monitor_ui() is sparkrun_tui._run_monitor
+        opened.assert_called_once()
+        assert opened.call_args.args == (['h1', 'h2'],)
+        assert opened.call_args.kwargs['interval'] == 5
+        assert opened.call_args.kwargs['backend'] == 'bash'
+        app.assert_called_once()
+        assert app.call_args.args == (session, ['h1', 'h2'])
+        assert app.call_args.kwargs['interval'] == 5
+        assert app.call_args.kwargs['sctx'] is opened.call_args.kwargs['sctx']
+        app.return_value.run.assert_called_once_with()
+        session.close.assert_called_once_with()
+        assert not any(name.startswith('sparkrun.cli._monitor_') for name in sys.modules)
+"""
+    result = subprocess.run([sys.executable, "-c", code, str(failure)], env=cli_env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("mode", ["--simple", "--json"])
+def test_cluster_monitor_noninteractive_modes_do_not_import_plugin_ui(cli_env, mode):
+    code = """
+import sys
+from unittest.mock import patch
+from click.testing import CliRunner
+from sparkrun.cli import main
+from sparkrun.core.monitor_ui import registered_monitor_ui
+import sparkrun_tui
+with patch('sparkrun.api.live_monitor', return_value=iter(())):
+    with patch('sparkrun.api.open_live_monitor', side_effect=AssertionError('interactive session opened')):
+        result = CliRunner().invoke(main, ['cluster', 'monitor', '--hosts', 'h1', sys.argv[1]])
+assert result.exit_code == 0, (result.output, result.exception)
+assert registered_monitor_ui() is sparkrun_tui._run_monitor
+assert 'textual' not in sys.modules
+assert 'sparkrun_tui.app' not in sys.modules
+"""
+    result = subprocess.run([sys.executable, "-c", code, mode], env=cli_env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_disabled_plugin_leaves_builtin_monitor_available(cli_env):
+    result = cli(cli_env, "plugins", "disable", "tui")
+    assert result.returncode == 0, result.stderr
+    code = """
+import sys
+from sparkrun.application import initialize
+from sparkrun.core.monitor_ui import registered_monitor_ui
+initialize()
+assert registered_monitor_ui() is None
+assert 'sparkrun_tui' not in sys.modules
+"""
+    result = subprocess.run([sys.executable, "-c", code], env=cli_env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    result = cli(cli_env, "cluster", "monitor", "--help")
+    assert result.returncode == 0, result.stderr
+    assert "--simple" in result.stdout and "--json" in result.stdout

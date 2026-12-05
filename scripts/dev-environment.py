@@ -56,6 +56,7 @@ def verify() -> None:
     from sparkrun.application import initialize
     from sparkrun.core.cli_registry import registered_cli_commands
     from sparkrun.core.installed_plugins import installed_plugin_inventory
+    from sparkrun.core.monitor_ui import registered_monitor_ui
 
     expected = Path(__file__).resolve().parents[1] / "src/sparkrun_tui/__init__.py"
     if Path(sparkrun_tui.__file__).resolve() != expected:
@@ -67,6 +68,8 @@ def verify() -> None:
     commands = [spec for spec in registered_cli_commands() if spec.name == "tui" and not spec.parent]
     if len(commands) != 1 or commands[0].command is not sparkrun_tui._load_command:
         raise RuntimeError("The tui command did not come from this plugin")
+    if registered_monitor_ui() is not sparkrun_tui._run_monitor:
+        raise RuntimeError("The cluster monitor UI did not come from this plugin")
     print("TUI installed, enabled and registered from " + str(expected.parent))
 
 

@@ -77,6 +77,8 @@ from sparkrun.application import initialize
 from sparkrun.core.monitoring import HostActivity, MonitorFrame
 sctx = initialize()
 import sparkrun_tui
+from sparkrun.core.monitor_ui import registered_monitor_ui
+assert registered_monitor_ui() is sparkrun_tui._run_monitor
 from sparkrun_tui.app import ClusterMonitorApp
 assert Path(sparkrun_tui.__file__).is_relative_to(sctx.config.config_path.parent)
 class Session:

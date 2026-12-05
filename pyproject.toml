@@ -12,7 +12,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{name = "Spark Arena"}]
 dependencies = [
-    "sparkrun>=0.4.2,<0.5",
+    "sparkrun>=0.4.4,<0.5",
     "textual>=8.2.5,<9",
     "rich>=14,<15",
     "click>=8,<9",

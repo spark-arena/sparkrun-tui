@@ -2,7 +2,7 @@
 
 import click
 
-from . import __version__
+from . import __version__, _run_monitor
 from ._compat import resolve_target
 
 
@@ -40,7 +40,7 @@ def tui(ctx, hosts, hosts_file, cluster_name, interval, backend, dry_run):
         click.echo("  Backend: " + backend)
         return
 
-    from .app import ClusterMonitorApp
+    from sparkrun.plugins import MonitorUIContext
 
     try:
         # Let core derive cluster-scoped transport/SSH settings. Passing global
@@ -53,14 +53,16 @@ def tui(ctx, hosts, hosts_file, cluster_name, interval, backend, dry_run):
             sctx=sctx,
         )
         try:
-            ClusterMonitorApp(
-                session,
-                target.host_list,
-                interval=interval,
-                cache_dir=str(sctx.config.cache_dir),
-                cluster=target.cluster_name,
-                sctx=sctx,
-            ).run()
+            _run_monitor(
+                MonitorUIContext(
+                    session=session,
+                    hosts=tuple(target.host_list),
+                    interval=interval,
+                    cache_dir=str(sctx.config.cache_dir),
+                    cluster=target.cluster_name,
+                    sctx=sctx,
+                )
+            )
         finally:
             session.close()
     except api.SparkrunError as exc:
