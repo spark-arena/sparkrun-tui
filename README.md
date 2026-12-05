@@ -5,25 +5,25 @@ logs. It adds `sparkrun tui` using the UI extracted from `sparkrun cluster monit
 The plugin owns the Textual app, log viewer, and runtime log colorizers; Sparkrun
 continues to own telemetry, workload status, transport, and log APIs.
 
-This is a local prototype requiring Sparkrun **>=0.4.2,<0.5** and plugin API **1**.
+The plugin requires Sparkrun **>=0.4.2,<0.5** and plugin API **1**.
 The original `cluster monitor` command remains available in core, including
 `--simple` and `--json`. This repository does not modify the Sparkrun checkout.
 
 ## Install and use
 
-Once this repository is published, install through Sparkrun's managed plugin flow:
+Install from the public repository through Sparkrun's managed plugin flow:
 
 ```sh
-sparkrun plugins add https://github.com/spark-arena/sparkrun-tui
+sparkrun plugins add https://github.com/spark-arena/sparkrun-tui --enable
 sparkrun tui
 sparkrun tui --cluster mylab
 sparkrun tui --hosts spark-1,spark-2 --interval 5
 sparkrun tui --cluster mylab --dry-run
 ```
 
-Accept the source trust prompt on first install. If you previously disabled the
-plugin, use `sparkrun plugins enable tui` (or add with `--enable`). For reviewed
-noninteractive installs, `plugins add ... --trust` supplies source consent.
+Accept the source trust prompt on first install. The `--enable` option enables
+the plugin, including if you previously disabled it. For reviewed noninteractive
+installs, add `--trust` to supply source consent.
 The new command accepts `--hosts` / `-H`, `--hosts-file`, `--cluster`,
 `--interval` / `-i`, `--backend`, `--dry-run`, and `--version`.
 Omitting a target uses the same cluster/host defaults as core commands.
@@ -156,7 +156,7 @@ fails.
 
 The recipe picker uses core's catalog, planning, launch, and stop APIs. Recipe
 resolution, runtime families, overrides, and memory-fit checks also use core
-helpers. The prototype still uses core's monitoring/log data types and job
+helpers. The plugin uses core's monitoring/log data types and job
 metadata reader; `_compat.py` adapts private shared CLI context/host resolution
 helpers. These are coupling points to promote to public frontend APIs before
 widening the current `>=0.4.2,<0.5` compatibility range. The plugin owns all five
