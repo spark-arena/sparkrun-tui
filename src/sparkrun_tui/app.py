@@ -10,6 +10,7 @@ not just the docker containers the old telemetry-embedded ``docker ps`` saw.
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 import math
 import sys
 import threading
@@ -28,7 +29,7 @@ from textual.widgets import Button, DataTable, Footer, Header, Static
 
 from sparkrun.api import LogTarget, RunResult, StopResult, open_log_target, post_launch, run, stop
 from sparkrun.application import get_application_profile
-from sparkrun_tui.metrics import RuntimeMetricsScraper, _at, _spark_palette, _sparkline
+from sparkrun_tui.metrics import StructuredRuntimeMetrics, RuntimeMetricsScraper, _at, _spark_palette, _sparkline
 from sparkrun_tui.logs import (
     DumpLogScreen,
     LogPane,
@@ -548,6 +549,13 @@ class ClusterMonitorApp(App):
         self._frame: MonitorFrame | None = None
         # Resolved log targets, written only by the metrics worker thread.
         self._metrics_targets: dict[str, LogTarget] = {}
+        self._structured_targets = {}
+        self._structured_series = {}
+        self._structured_authority = set()
+        self._structured_futures = {}
+        self._structured_polled_at = {}
+        self._structured_lock = threading.Lock()
+        self._structured_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="runtime-metrics")
         # Committed scrapers, created and fed only on the UI thread.
         self._metrics_scrapers: dict[str, RuntimeMetricsScraper] = {}
         self._track_cancel = threading.Event()
@@ -622,10 +630,17 @@ class ClusterMonitorApp(App):
         # _refresh primes metrics as soon as a workload appears; subsequent
         # samples use the fixed cadence below.
         self.set_interval(self.METRICS_TRACK_INTERVAL_S, self._metrics_tick)
+        self.set_interval(2.0, self._runtime_metrics_tick)
 
     def on_unmount(self) -> None:
         self._restore_log_handlers()
         self._track_cancel.set()
+        with self._structured_lock:
+            targets = tuple(self._structured_targets.values())
+            self._structured_targets.clear()
+        for target in targets:
+            target.close()
+        self._structured_pool.shutdown(wait=False, cancel_futures=True)
         self.workers.cancel_group(self, "metrics-track")
         self._session.close()
 
@@ -1018,6 +1033,77 @@ class ClusterMonitorApp(App):
 
     # -- background log metrics ---------------------------------------------
 
+    def structured_metrics_for(self, cluster_id):
+        return self._structured_series.get(cluster_id)
+
+    def _runtime_metrics_tick(self):
+        if self._track_cancel.is_set() or self._frame is None:
+            return
+        wanted = {w.cluster_id for activity in self._frame.hosts for w in activity.workloads}
+        for cid in list(self._structured_series):
+            if cid not in wanted:
+                self._structured_series.pop(cid, None)
+        with self._structured_lock:
+            for cid in list(self._structured_targets):
+                if cid not in wanted and (cid not in self._structured_futures or self._structured_futures[cid].done()):
+                    target = self._structured_targets.pop(cid)
+                    target.close()
+                    self._structured_authority.discard(cid)
+        for cid in list(self._structured_futures):
+            if self._structured_futures[cid].done():
+                self._structured_futures.pop(cid)
+        # Bound pending tasks as well as active worker threads.
+        for cid in sorted(wanted, key=lambda name: self._structured_polled_at.get(name, 0)):
+            if cid not in self._structured_futures and len(self._structured_futures) < 4:
+                self._structured_polled_at[cid] = time.monotonic()
+                self._structured_futures[cid] = self._structured_pool.submit(self._read_runtime_metrics, cid)
+
+    def _read_runtime_metrics(self, cluster_id):
+        from sparkrun.api import open_runtime_metrics_target
+
+        cancel = self._track_cancel
+        try:
+            with self._structured_lock:
+                target = self._structured_targets.get(cluster_id)
+            if target is None:
+                target = open_runtime_metrics_target(
+                    cluster_id, cluster=self._cluster, cache_dir=self._cache_dir, sctx=self._sctx, cancel=cancel
+                )
+                with self._structured_lock:
+                    if cancel.is_set():
+                        target.close()
+                        return
+                    self._structured_targets[cluster_id] = target
+                    if target.supported:
+                        self._structured_authority.add(cluster_id)
+            if not target.supported:
+                return
+            frame = target.read(cancel=cancel)
+            if frame.state == "stopped":
+                with self._structured_lock:
+                    self._structured_targets.pop(cluster_id, None)
+                target.close()
+            if not cancel.is_set():
+                call_ui(self, self._on_runtime_metrics, cluster_id, frame)
+        except Exception:
+            logger.debug("Runtime metrics unavailable for %s", cluster_id, exc_info=True)
+            with self._structured_lock:
+                declared = cluster_id in self._structured_authority
+            if declared and not cancel.is_set():
+                from sparkrun.api import RuntimeMetricsFrame
+
+                call_ui(
+                    self, self._on_runtime_metrics, cluster_id, RuntimeMetricsFrame("unavailable", error_code="metrics_resolution_failed")
+                )
+
+    def _on_runtime_metrics(self, cluster_id, frame):
+        if self._frame is None or not any(w.cluster_id == cluster_id for row in self._frame.hosts for w in row.workloads):
+            return
+        self._structured_series.setdefault(cluster_id, StructuredRuntimeMetrics()).observe(frame)
+        for pane in self.query(LogPane):
+            if pane.cluster_id == cluster_id:
+                pane._refresh_metrics_footer()
+
     def metrics_scraper_for(self, cluster_id: str) -> RuntimeMetricsScraper | None:
         """Committed log metrics for *cluster_id*, or None before the first sample."""
         return self._metrics_scrapers.get(cluster_id)
@@ -1060,6 +1146,10 @@ class ClusterMonitorApp(App):
         # forget the old one instead of summing both forever.
         live: dict[str, set[tuple[str, str]]] = {}
         for cluster_id in sorted(wanted):
+            with self._structured_lock:
+                structured = cluster_id in self._structured_authority
+            if structured:
+                continue
             if cancel.is_set():
                 return
             target = self._metrics_targets.get(cluster_id)

@@ -607,3 +607,67 @@ def render_metrics_footer(
         used += needed
         kept.append(markup)
     return "  ".join(kept)
+
+
+class StructuredRuntimeMetrics:
+    """Service-wide metrics; log source filters never change their attribution."""
+
+    def __init__(self):
+        self.frame = None
+        self._series = {}
+        self._segment = None
+        self._last_ok = None
+
+    def observe(self, frame):
+        import time
+
+        self.frame = frame
+        if self._segment != frame.segment:
+            self._series.clear()
+            self._segment = frame.segment
+        if frame.sample is None:
+            self._series.clear()
+            return
+        self._last_ok = time.monotonic()
+        values = {m.name: m.value for m in (*frame.sample.metrics, *frame.rates) if m.scope == "workload" and not m.labels}
+        total, free = values.get("kv_total_pages"), values.get("kv_free_pages")
+        if total and free is not None:
+            values["kv_occupied_percent"] = (total - free) / total * 100
+        for name, value in values.items():
+            self._series.setdefault(name, deque(maxlen=120)).append((frame.sample.observed_at, value))
+
+    def render(self, width):
+        import time
+
+        if self.frame is None or width <= 0:
+            return ""
+        if self.frame.sample is None:
+            age = "" if self._last_ok is None else f"; last sample {time.monotonic() - self._last_ok:.0f}s ago"
+            return f"Service metrics: {self.frame.state}{age}"[:width]
+        descriptors = (
+            ("active_requests", "jobs", ""),
+            ("pending_requests", "queue", ""),
+            ("prefill_tokens_per_second", "pp", "t/s"),
+            ("generated_tokens_per_second", "tg", "t/s"),
+            ("kv_occupied_percent", "KV occupied", "%"),
+            ("kv_cached_pages", "cached", "pages"),
+            ("first_response_median_seconds", "first", "s"),
+            ("flare.accepted_drafts_per_round", "accepted", "/round"),
+            ("flare.planned_draft_depth", "depth", ""),
+        )
+        present = {m.name for m in (*self.frame.sample.metrics, *self.frame.rates)}
+        if "kv_total_pages" in present and "kv_free_pages" in present:
+            present.add("kv_occupied_percent")
+        parts = ["Service"]
+        for name, label, unit in descriptors:
+            history = self._series.get(name)
+            if name not in present or not history:
+                continue
+            # Gaps and generation changes do not connect old samples to new work.
+            tail = list(history)[-5:]
+            glyphs = _sparkline([value for _, value in tail], width=5)
+            part = f"{label} {glyphs} {tail[-1][1]:.1f}{unit}"
+            if len("  ".join([*parts, part])) > width:
+                break
+            parts.append(part)
+        return "  ".join(parts)[:width]

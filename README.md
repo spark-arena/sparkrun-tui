@@ -176,10 +176,20 @@ It includes scheduler-plan reuse, recipe trust disclosure, plain-text rendering
 of recipe content, post-launch lifecycle handling, and safe shutdown while
 background work is running. To develop against the same core code, set
 `SPARKRUN_CHECKOUT` to a checkout that includes those UI changes and the monitor
-UI hook introduced in 0.4.4. The plugin now requires 0.4.4 for monitor registration.
+UI hook introduced in 0.4.4. The plugin requires 0.4.4 for structured runtime metrics.
 
 For a release, update `project.version` in `pyproject.toml` and `__version__` in
 `src/sparkrun_tui/__init__.py`, run the tests and managed smoke check, and publish
 the Git revision/tag. `plugin.toml` is the managed installer manifest; a wheel is
 optional for this install path. No release or remote repository is created by
 the development scripts. Source provenance is recorded in [NOTICE](NOTICE).
+
+## Structured runtime metrics
+
+Requires the Sparkrun 0.4.4 alpha checkout containing the public metrics API.
+Runtimes declaring that API are
+polled in the background every two seconds, with at most four concurrent reads.
+The log footer labels these readings as service-wide, including when viewing
+one TP worker. It reports collection failures and the age of the last reading.
+Flare acceptance is displayed as drafts per round rather than a percentage.
+Runtimes without structured metrics continue using their existing log parsers.

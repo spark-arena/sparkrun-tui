@@ -1644,6 +1644,12 @@ class LogPane(Vertical):
     def _refresh_metrics_footer(self) -> None:
         """Render the app tracker's latest sample for this pane's scope; hide without one."""
         widget = self.query_one("#log-metrics", Static)
+        structured_getter = getattr(self.app, "structured_metrics_for", None)
+        structured = structured_getter(self.cluster_id) if structured_getter else None
+        if structured is not None:
+            widget.update(structured.render(max(0, self.size.width - 2)))
+            widget.display = True
+            return
         getter = cast("Callable[[str], RuntimeMetricsScraper] | None", getattr(self.app, "metrics_scraper_for", None))
         scraper = getter(self.cluster_id) if getter is not None else None
         if scraper is None:
