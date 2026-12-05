@@ -32,7 +32,16 @@ Select a node with Enter to browse its workloads. From the host or workload
 list, press `r` to browse recipes, filter by runtime or registry, and launch with
 editable parameters after placement and memory checks. Enable **All registries**
 to include registries hidden from default searches. A successful launch opens
-its logs automatically.
+its logs automatically. The launch reuses the placement checked in the parameter
+dialog. Leaving host selections unchanged preserves the scheduler's eligible
+candidate hosts; editing them selects your own candidate set.
+
+Recipes with container `post_exec` hooks run the core post-launch lifecycle,
+including readiness and `stop_after_post`. Recipes with local `post_commands`
+must be launched with `sparkrun run` because those commands need the terminal;
+you can still inspect them with a dry run. The trust prompt lists both hooks and
+container-isolation overrides before authorization. If you quit during a launch
+or stop, the UI asks for confirmation and reports any work the shell must wait for.
 
 In the workload list, Enter opens logs, `d` dumps logs, and `k` opens a stop
 confirmation. Logs wrap by default and show runtime metric sparklines when the
@@ -58,7 +67,7 @@ with `--no-update-plugins`.
 
 Managed installation copies the Python source and checks dependencies; it does
 not run pip or install dependencies. The declared Textual, Rich, and Click
-requirements are satisfied by the tested Sparkrun 0.4.2 development environment. A future
+requirements are satisfied by the tested Sparkrun 0.4.3 development environment. A future
 plugin release requiring newer UI dependencies will need those installed in the
 host environment first. Separate UI versions do not yet mean isolated dependency
 environments. Installing the same plugin both editably and as a managed plugin
@@ -71,7 +80,7 @@ and [SparkRoute's branch selection](https://github.com/sparksq/sparkrun-sparkrou
 use Bash 4+, Python 3.12+, Git, and `uv`:
 
 ```bash
-# No checkout needed: use the current Sparkrun 0.4.2 development branch.
+# No checkout needed: use a compatible Sparkrun development branch.
 export SPARKRUN_BRANCH=develop-next
 source dev.sh
 sparkrun tui --help
@@ -154,11 +163,13 @@ widening the current `>=0.4.2,<0.5` compatibility range. The plugin owns all fiv
 UI modules (`app`, `logs`, `colorize`, `metrics`, and `recipes`) and never imports
 core's `_monitor_*` UI modules.
 
-The UI is synced with Sparkrun 0.4.2 on `develop-next` at `36d8a441`. That is the
-baseline for the accompanying core fixes, including distinct catalog names for
-same-stem recipe variants and quiet launch-time distribution/tuning output.
-Until those changes are released, develop against `SPARKRUN_BRANCH=develop-next`
-or an explicit checkout of that branch.
+The UI is synced with the Sparkrun 0.4.3 checkout at `8913c94d`.
+It includes scheduler-plan reuse, recipe trust disclosure, plain-text rendering
+of recipe content, post-launch lifecycle handling, and safe shutdown while
+background work is running. To develop against the same core code, set
+`SPARKRUN_CHECKOUT` to that checkout. The declared minimum remains 0.4.2;
+the planning, lifecycle, trust, and shutdown regressions also pass against the
+existing 0.4.2 development environment.
 
 For a release, update `project.version` in `pyproject.toml` and `__version__` in
 `src/sparkrun_tui/__init__.py`, run the tests and managed smoke check, and publish

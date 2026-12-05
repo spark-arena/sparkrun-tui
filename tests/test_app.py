@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from unittest import mock
 
 import pytest
 from sparkrun.core.cluster_status import ContainerDetail, RunningWorkload
@@ -24,7 +25,6 @@ def _activity_with_local_job(telemetry=None):
     return HostActivity(host="h1", telemetry=telemetry, workloads=(wl,), used_slots=1, free_slots=0)
 
 
-
 def test_render_node_stats_and_workload_rows(tmp_path):
     pytest.importorskip("textual")
     from sparkrun_tui.app import _render_node_stats
@@ -43,7 +43,6 @@ def test_render_node_stats_and_workload_rows(tmp_path):
     assert "(local process)" in joined or "solo" in joined
 
 
-
 def test_render_node_stats_shows_without_telemetry():
     pytest.importorskip("textual")
     from sparkrun_tui.app import _render_node_stats
@@ -54,14 +53,12 @@ def test_render_node_stats_shows_without_telemetry():
     assert "h1" in out
 
 
-
 def test_container_count_counts_across_workloads():
     pytest.importorskip("textual")
     from sparkrun_tui.app import _container_count
 
     assert _container_count(_activity_with_local_job()) == 1
     assert _container_count(HostActivity(host="h1")) == 0
-
 
 
 def _gb10_sample() -> MonitorSample:
@@ -83,7 +80,6 @@ def _gb10_sample() -> MonitorSample:
         net_send_bytes_s="1537000000",
         net_recv_bytes_s="1234500000",
     )
-
 
 
 def test_sparkline_empty_flat_ramp_and_pinned_scale():
@@ -111,7 +107,6 @@ def test_sparkline_empty_flat_ramp_and_pinned_scale():
     assert _sparkline(_series([(1.0, MonitorSample(gpu_temp_c="nan"))], "gpu_temp_c")) == " " * 20
 
 
-
 def test_spark_palette_degrades_without_theme_variables():
     pytest.importorskip("textual")
     from sparkrun_tui.metrics import _at, _spark_palette
@@ -125,7 +120,6 @@ def test_spark_palette_degrades_without_theme_variables():
     assert _at(("#123456",), 0) == "#123456"
 
 
-
 def test_fmt_bitrate_units_adapt_to_magnitude():
     pytest.importorskip("textual")
     from sparkrun_tui.app import _fmt_bitrate
@@ -137,7 +131,6 @@ def test_fmt_bitrate_units_adapt_to_magnitude():
     assert _fmt_bitrate(1_537_000_000.0) == "12.3 Gb/s"
     assert _fmt_bitrate(125_000_000_000.0) == "1.0 Tb/s"
     assert _fmt_bitrate(10**15) == "8000.0 Tb/s"  # clamps at the largest unit
-
 
 
 @pytest.mark.parametrize("theme", ["textual-dark", "textual-light"])
@@ -184,7 +177,6 @@ def test_render_node_stats_every_sparkline_resolves_to_a_unique_color(tmp_path, 
     assert None not in colors  # a fallback-to-default means the color never applied
 
 
-
 def test_render_node_stats_gb10_header_and_grid():
     pytest.importorskip("textual")
     from sparkrun_tui.metrics import _SPARK_GLYPHS
@@ -217,7 +209,6 @@ def test_render_node_stats_gb10_header_and_grid():
     assert "Cache" not in out
 
 
-
 def test_render_node_stats_sparse_sample_without_history():
     pytest.importorskip("textual")
     from sparkrun_tui.metrics import _SPARK_GLYPHS
@@ -232,7 +223,6 @@ def test_render_node_stats_sparse_sample_without_history():
 
     # Header omits every empty segment (no hostname/RAM/CPU/GPU in this sample).
     assert out.splitlines()[0] == "  [bold]h1[/bold]"
-
 
 
 def test_render_node_stats_nv_monitor_app_cache_row():
@@ -265,6 +255,10 @@ def test_render_node_stats_nv_monitor_app_cache_row():
     assert "App" not in _render_node_stats("h", HostActivity(host="h", telemetry=bash), history)
 
 
+# --------------------------------------------------------------------------
+# Detail-panel responsive layout (columns / sparkline width ladder)
+# --------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize(
     ("width", "expected"),
@@ -290,7 +284,6 @@ def test_stats_layout_ladder(width, expected):
     assert _stats_layout(width) == expected
 
 
-
 def _narrow_sample() -> MonitorSample:
     """Short header segments so the grid rows, not the header, drive the width."""
     return MonitorSample(
@@ -306,10 +299,8 @@ def _narrow_sample() -> MonitorSample:
     )
 
 
-
 def _narrow_activity() -> HostActivity:
     return HostActivity(host="h1", telemetry=_narrow_sample())
-
 
 
 def _narrow_history() -> list[tuple[float, MonitorSample]]:
@@ -334,7 +325,6 @@ def _narrow_history() -> list[tuple[float, MonitorSample]]:
     return points
 
 
-
 @pytest.mark.parametrize("width", [131, 80, 60, 40, 30])
 def test_render_node_stats_fits_the_given_width(width):
     pytest.importorskip("textual")
@@ -354,7 +344,6 @@ def test_render_node_stats_fits_the_given_width(width):
     assert "Net Send" in out
 
 
-
 def test_render_node_stats_wide_layout_keeps_three_columns_and_long_sparks():
     pytest.importorskip("textual")
     from rich.text import Text
@@ -371,7 +360,6 @@ def test_render_node_stats_wide_layout_keeps_three_columns_and_long_sparks():
         assert sum(1 for ch in line if ch in _SPARK_GLYPHS) == 60  # 3 cells x 20 glyphs
 
 
-
 def test_render_node_stats_single_column_puts_each_metric_on_its_own_line():
     pytest.importorskip("textual")
     from rich.text import Text
@@ -386,7 +374,6 @@ def test_render_node_stats_single_column_puts_each_metric_on_its_own_line():
     assert "GPU Power" not in gpu_pct[0]
     assert any("GPU Power" in line for line in lines)
     assert any("Net Recv" in line for line in lines)
-
 
 
 def test_render_node_stats_drops_the_sparkline_below_the_floor():
@@ -406,7 +393,6 @@ def test_render_node_stats_drops_the_sparkline_below_the_floor():
     assert "Net Recv" in out
 
 
-
 def test_render_node_stats_default_width_is_the_three_by_three_layout():
     pytest.importorskip("textual")
     from sparkrun_tui.app import _render_node_stats
@@ -414,7 +400,6 @@ def test_render_node_stats_default_width_is_the_three_by_three_layout():
     host, act, history, palette = "h1", _narrow_activity(), _narrow_history(), ()
     assert _render_node_stats(host, act, history, palette, width=None) == _render_node_stats(host, act, history, palette)
     assert _render_node_stats(host, act, history, palette) == _render_node_stats(host, act, history, palette, width=131)
-
 
 
 @pytest.mark.parametrize("width", [131, 100, 90, 80, 60, 40, 30, 22])
@@ -438,7 +423,6 @@ def test_render_node_stats_memory_row_fits_the_given_width(width):
         assert any("(12.5%)" in line for line in memory), memory
     else:
         assert not any("%)" in line for line in memory), memory
-
 
 
 def test_cluster_monitor_app_narrow_window_detail_stays_within_pane_width(tmp_path):
@@ -492,7 +476,6 @@ class _FakeLiveMonitorSession:
         self.closed = True
 
 
-
 class _DummyLogTarget:
     def __init__(self, **kwargs):
         self.sources = [LogSource(host="h1", container="c1", role="head", rank=0)]
@@ -508,7 +491,6 @@ class _DummyLogTarget:
 
     def dump(self, *args, **kwargs):
         return 1
-
 
 
 def test_cluster_monitor_app_detail_panel_and_node_selection(tmp_path):
@@ -612,7 +594,6 @@ def test_cluster_monitor_app_detail_panel_and_node_selection(tmp_path):
     asyncio.run(_run())
 
 
-
 def test_cluster_monitor_app_open_and_close_log_pane(tmp_path, monkeypatch):
     pytest.importorskip("textual")
     import asyncio
@@ -692,7 +673,6 @@ def test_cluster_monitor_app_open_and_close_log_pane(tmp_path, monkeypatch):
     asyncio.run(_run())
 
 
-
 def test_cluster_monitor_app_table_refocus_closes_log_pane(tmp_path, monkeypatch):
     pytest.importorskip("textual")
     import asyncio
@@ -742,7 +722,6 @@ def test_cluster_monitor_app_table_refocus_closes_log_pane(tmp_path, monkeypatch
     asyncio.run(_run())
 
 
-
 def test_cluster_monitor_app_dump_modal(tmp_path, monkeypatch):
     pytest.importorskip("textual")
     import asyncio
@@ -784,7 +763,6 @@ def test_cluster_monitor_app_dump_modal(tmp_path, monkeypatch):
     asyncio.run(_run())
 
 
-
 def test_cluster_monitor_app_stop_modal_cancel(tmp_path):
     pytest.importorskip("textual")
     import asyncio
@@ -822,7 +800,6 @@ def test_cluster_monitor_app_stop_modal_cancel(tmp_path):
             assert wl.highlighted == 1
 
     asyncio.run(_run())
-
 
 
 def test_cluster_monitor_app_stop_modal_confirmed_stops_workload(tmp_path, monkeypatch):
@@ -871,7 +848,6 @@ def test_cluster_monitor_app_stop_modal_confirmed_stops_workload(tmp_path, monke
     asyncio.run(_run())
 
 
-
 def test_cluster_monitor_app_stop_modal_button_confirms(tmp_path, monkeypatch):
     pytest.importorskip("textual")
     import asyncio
@@ -912,7 +888,6 @@ def test_cluster_monitor_app_stop_modal_button_confirms(tmp_path, monkeypatch):
             assert calls and calls[0]["workload_id"] == "cid1"
 
     asyncio.run(_run())
-
 
 
 def test_cluster_monitor_app_stop_modal_failure_does_not_crash(tmp_path, monkeypatch):
@@ -958,7 +933,6 @@ def test_cluster_monitor_app_stop_modal_failure_does_not_crash(tmp_path, monkeyp
     asyncio.run(_run())
 
 
-
 def test_cluster_monitor_app_r_opens_recipe_picker(tmp_path, monkeypatch):
     pytest.importorskip("textual")
     import asyncio
@@ -986,7 +960,6 @@ def test_cluster_monitor_app_r_opens_recipe_picker(tmp_path, monkeypatch):
             assert table.has_focus
 
     asyncio.run(_run())
-
 
 
 def test_cluster_monitor_app_r_opens_picker_from_workload_list_and_stays_inert_in_modes(tmp_path, monkeypatch):
@@ -1048,7 +1021,6 @@ def test_cluster_monitor_app_r_opens_picker_from_workload_list_and_stays_inert_i
             assert not isinstance(app.screen, RecipePickerScreen)
 
     asyncio.run(_run())
-
 
 
 def test_cluster_monitor_app_recipe_launch_opens_log_pane(tmp_path, monkeypatch):
@@ -1115,7 +1087,6 @@ def test_cluster_monitor_app_recipe_launch_opens_log_pane(tmp_path, monkeypatch)
     asyncio.run(_run())
 
 
-
 def test_cluster_monitor_app_recipe_launch_mounts_from_resolved_source(tmp_path, monkeypatch):
     pytest.importorskip("textual")
     import asyncio
@@ -1170,7 +1141,6 @@ def test_cluster_monitor_app_recipe_launch_mounts_from_resolved_source(tmp_path,
             assert not session.frame().for_host("h1").workloads
 
     asyncio.run(_run())
-
 
 
 def test_cluster_monitor_app_recipe_launch_falls_back_when_resolve_fails(tmp_path, monkeypatch):
@@ -1238,7 +1208,6 @@ def test_cluster_monitor_app_recipe_launch_falls_back_when_resolve_fails(tmp_pat
     asyncio.run(_run())
 
 
-
 def test_cluster_monitor_app_second_log_pane_replaces_the_first(tmp_path, monkeypatch):
     pytest.importorskip("textual")
     import asyncio
@@ -1279,7 +1248,6 @@ def test_cluster_monitor_app_second_log_pane_replaces_the_first(tmp_path, monkey
             assert app._pending_log_open is None
 
     asyncio.run(_run())
-
 
 
 def test_cluster_monitor_app_launch_replaces_an_open_pane_without_the_sweep(tmp_path, monkeypatch):
@@ -1333,7 +1301,6 @@ def test_cluster_monitor_app_launch_replaces_an_open_pane_without_the_sweep(tmp_
             assert not session.frame().for_host("h1").workloads
 
     asyncio.run(_run())
-
 
 
 def test_cluster_monitor_app_keeps_launch_logs_off_the_terminal(tmp_path, monkeypatch):
@@ -1420,7 +1387,6 @@ def test_cluster_monitor_app_keeps_launch_logs_off_the_terminal(tmp_path, monkey
         file_handler.close()
 
 
-
 def test_cluster_monitor_app_recipe_launch_failures(tmp_path, monkeypatch):
     pytest.importorskip("textual")
     import asyncio
@@ -1475,7 +1441,6 @@ def test_cluster_monitor_app_recipe_launch_failures(tmp_path, monkeypatch):
     asyncio.run(_run())
 
 
-
 def test_cluster_monitor_app_dry_run_arms_no_log_open(tmp_path, monkeypatch):
     pytest.importorskip("textual")
     import asyncio
@@ -1518,13 +1483,16 @@ def test_cluster_monitor_app_dry_run_arms_no_log_open(tmp_path, monkeypatch):
     asyncio.run(_run())
 
 
+# --------------------------------------------------------------------------
+# ClusterMonitorApp Background Log-Metrics Tracking
+# --------------------------------------------------------------------------
 
+# One vLLM v1 engine stat line as the container emits it (vllm/v1/metrics/loggers.py).
 _VLLM_STAT_LINE = (
     "INFO 10-17 08:12:34 [loggers.py:331] Engine 000: Avg prompt throughput: 123.4 tokens/s, "
     "Avg generation throughput: 45.6 tokens/s, Running: 3 reqs, Waiting: 1 reqs, "
     "GPU KV cache usage: 12.3%, Prefix cache hit rate: 45.6%"
 )
-
 
 
 class _MetricsLogTarget:
@@ -1547,11 +1515,9 @@ class _MetricsLogTarget:
         return iter(())
 
 
-
 def _tracker_frame(workload: RunningWorkload | None) -> MonitorFrame:
     workloads = (workload,) if workload is not None else ()
     return MonitorFrame(hosts=(HostActivity(host="h1", workloads=workloads),))
-
 
 
 def _tracker_workload() -> RunningWorkload:
@@ -1561,12 +1527,10 @@ def _tracker_workload() -> RunningWorkload:
     )
 
 
-
 async def _run_metrics_tick(app) -> None:
     """Drive one tracker tick to completion (never wait on the 30 s timer)."""
     worker = app._metrics_tick()
     await worker.wait()
-
 
 
 def test_monitor_metrics_interval_is_30_seconds():
@@ -1574,7 +1538,6 @@ def test_monitor_metrics_interval_is_30_seconds():
     from sparkrun_tui.app import ClusterMonitorApp
 
     assert ClusterMonitorApp.METRICS_TRACK_INTERVAL_S == 30.0
-
 
 
 def test_metrics_tail_read_fits_the_scraper_alignment_window():
@@ -1591,7 +1554,6 @@ def test_metrics_tail_read_fits_the_scraper_alignment_window():
     assert ClusterMonitorApp.METRICS_TAIL_LINES <= _PAGE_TAIL
 
 
-
 @pytest.fixture(autouse=True)
 def _no_live_metrics_tracking(monkeypatch):
     """The app primes a metrics tick at mount; keep every pilot test off real hosts.
@@ -1600,7 +1562,6 @@ def _no_live_metrics_tracking(monkeypatch):
     test's monkeypatch runs after this fixture.
     """
     monkeypatch.setattr("sparkrun_tui.app.open_log_target", lambda *a, **kw: _MetricsLogTarget([]))
-
 
 
 async def _wait_for_scraper(app, cluster_id: str, timeout: float = 3.0):
@@ -1614,7 +1575,6 @@ async def _wait_for_scraper(app, cluster_id: str, timeout: float = 3.0):
             return scraper
         await asyncio.sleep(0.02)
     return None
-
 
 
 def test_monitor_primes_metrics_without_waiting_an_interval(tmp_path, monkeypatch):
@@ -1649,7 +1609,6 @@ def test_monitor_primes_metrics_without_waiting_an_interval(tmp_path, monkeypatc
             assert target.page_calls[0]["count"] == ClusterMonitorApp.METRICS_PRIME_LINES
 
     asyncio.run(_run())
-
 
 
 def test_monitor_initial_read_scans_back_for_measured_values(tmp_path, monkeypatch):
@@ -1687,7 +1646,6 @@ def test_monitor_initial_read_scans_back_for_measured_values(tmp_path, monkeypat
     asyncio.run(_run())
 
 
-
 def test_monitor_metrics_reach_an_open_pane_footer_without_a_tick(tmp_path, monkeypatch):
     """Opening a pane renders the already-tracked sample immediately."""
     pytest.importorskip("textual")
@@ -1723,7 +1681,6 @@ def test_monitor_metrics_reach_an_open_pane_footer_without_a_tick(tmp_path, monk
     asyncio.run(_run())
 
 
-
 def test_monitor_tracker_drops_vanished_workloads(tmp_path, monkeypatch):
     pytest.importorskip("textual")
     import asyncio
@@ -1748,7 +1705,6 @@ def test_monitor_tracker_drops_vanished_workloads(tmp_path, monkeypatch):
             assert app.metrics_scraper_for("cid1") is None
 
     asyncio.run(_run())
-
 
 
 def test_monitor_tracker_reopens_target_after_read_failure(tmp_path, monkeypatch):
@@ -1786,7 +1742,6 @@ def test_monitor_tracker_reopens_target_after_read_failure(tmp_path, monkeypatch
     asyncio.run(_run())
 
 
-
 def test_monitor_tracker_forgets_a_restarted_ranks_old_source(tmp_path, monkeypatch):
     """A re-resolved target names the restarted container: the dead rank stops counting."""
     pytest.importorskip("textual")
@@ -1822,7 +1777,6 @@ def test_monitor_tracker_forgets_a_restarted_ranks_old_source(tmp_path, monkeypa
             assert scraper.latest("gen") == 40.0  # 140.0 would mean the dead rank still counts
 
     asyncio.run(_run())
-
 
 
 def test_monitor_metrics_window_mean_from_one_poll(tmp_path, monkeypatch):
@@ -1865,7 +1819,6 @@ def test_monitor_metrics_window_mean_from_one_poll(tmp_path, monkeypatch):
     asyncio.run(_run())
 
 
-
 def test_monitor_metrics_second_tick_only_samples_new_lines(tmp_path, monkeypatch):
     """A later poll re-reads the overlapping tail; only the appended line counts."""
     pytest.importorskip("textual")
@@ -1891,7 +1844,6 @@ def test_monitor_metrics_second_tick_only_samples_new_lines(tmp_path, monkeypatc
             assert scraper.history("gen") == [40.0, 50.0]  # the re-read line adds nothing
 
     asyncio.run(_run())
-
 
 
 def test_monitor_metrics_idle_page_adds_no_point(tmp_path, monkeypatch):
@@ -1963,3 +1915,335 @@ def test_metrics_poll_finishes_and_publishes_healthy_workloads_despite_slow_sour
 
     asyncio.run(_run())
     assert reads[0].is_set()  # app shutdown still cancels its readers
+
+
+# -- recipe launch: plan reuse, post-launch lifecycle, quitting mid-launch ------
+
+
+def _launched_result(workload_id: str = "sparkrun_aa_bb", *, launch_result=None, dry_run: bool = False):
+    from sparkrun.api import RunResult
+
+    return RunResult(
+        workload_id=workload_id,
+        host_list=("h1",),
+        placement=None,
+        scheduler="greedy",
+        runtime="vllm-ray",
+        executor="docker",
+        started_at=time.time(),
+        dry_run=dry_run,
+        is_solo=True,
+        rc=0,
+        launch_result=launch_result,
+    )
+
+
+def _monitor_app(tmp_path):
+    from sparkrun_tui.app import ClusterMonitorApp
+
+    session = _FakeLiveMonitorSession(MonitorFrame(hosts=(HostActivity(host="h1"),)))
+    app = ClusterMonitorApp(session, ["h1"], interval=1, cache_dir=str(tmp_path))
+    notes: list[tuple[str, str]] = []
+    app.notify = lambda message, severity="information", **_kw: notes.append((severity, message))  # type: ignore[method-assign]
+    return app, notes
+
+
+async def _until(pilot, predicate, tries: int = 100) -> None:
+    for _ in range(tries):
+        if predicate():
+            return
+        await pilot.pause(0.05)
+    raise AssertionError("condition never met")
+
+
+def test_recipe_launch_hands_the_preflight_plan_to_run(tmp_path, monkeypatch):
+    pytest.importorskip("textual")
+    import asyncio
+    from types import SimpleNamespace
+    from sparkrun.api import RunOptions
+    from sparkrun_tui.recipes import RecipeLaunch
+
+    calls: list[tuple] = []
+
+    def _fake_run(options, **kwargs):
+        calls.append((options, kwargs.get("plan")))
+        return _launched_result()
+
+    monkeypatch.setattr("sparkrun_tui.app.run", _fake_run)
+    monkeypatch.setattr("sparkrun_tui.app.open_log_target", mock.Mock(side_effect=RuntimeError("no metadata")))
+    app, notes = _monitor_app(tmp_path)
+    preflight = SimpleNamespace(host_list=("h1",))
+    options = RunOptions(recipe="demo-recipe")
+    launch = RecipeLaunch(options=options, label="demo-recipe", plan=preflight)
+
+    async def _run():
+        async with app.run_test(size=(110, 30)) as pilot:
+            await pilot.pause(0.05)
+            app._on_recipe_picked(launch)
+            await _until(pilot, lambda: bool(calls))
+
+    asyncio.run(_run())
+    assert calls == [(options, preflight)]
+    assert ("information", "Launching demo-recipe on h1…") in notes
+
+
+def _hooked_launch_result(*, post_exec=None, post_commands=None):
+    from types import SimpleNamespace
+
+    recipe = SimpleNamespace(post_exec=post_exec or [], post_commands=post_commands or [])
+    return _launched_result(launch_result=SimpleNamespace(recipe=recipe, recipe_trusted=True))
+
+
+def test_recipe_launch_runs_the_post_launch_lifecycle(tmp_path, monkeypatch):
+    pytest.importorskip("textual")
+    import asyncio
+    from sparkrun.api import PostLaunchResult, RunOptions
+    from sparkrun_tui.recipes import RecipeLaunch
+
+    result = _hooked_launch_result(post_exec=["curl localhost"])
+    lifecycle: list[tuple] = []
+
+    def _fake_post_launch(run_result, **kwargs):
+        lifecycle.append((run_result, kwargs.get("trust")))
+        return PostLaunchResult(stopped=True)
+
+    monkeypatch.setattr("sparkrun_tui.app.run", lambda options, **kwargs: result)
+    monkeypatch.setattr("sparkrun_tui.app.post_launch", _fake_post_launch)
+    monkeypatch.setattr("sparkrun_tui.app.open_log_target", mock.Mock(side_effect=RuntimeError("no metadata")))
+    app, notes = _monitor_app(tmp_path)
+    launch = RecipeLaunch(options=RunOptions(recipe="demo-recipe", trust=True), label="demo-recipe")
+
+    async def _run():
+        async with app.run_test(size=(110, 30)) as pilot:
+            await pilot.pause(0.05)
+            app._on_recipe_picked(launch)
+            await _until(pilot, lambda: any("post-launch hooks finished" in message for _s, message in notes))
+            assert app.background_work.descriptions() == []
+
+    asyncio.run(_run())
+    # The same result and the same authorization the launch carried.
+    assert lifecycle == [(result, True)]
+    assert any("stop_after_post" in message for _s, message in notes)
+
+
+def test_recipe_launch_reports_post_launch_failures(tmp_path, monkeypatch):
+    pytest.importorskip("textual")
+    import asyncio
+    from sparkrun.api import RunOptions, SparkrunError
+    from sparkrun_tui.recipes import RecipeLaunch
+
+    def _failing_post_launch(_result, **_kwargs):
+        raise SparkrunError("post_exec[1] failed (exit 3)")
+
+    monkeypatch.setattr("sparkrun_tui.app.run", lambda options, **kwargs: _hooked_launch_result(post_exec=["false"]))
+    monkeypatch.setattr("sparkrun_tui.app.post_launch", _failing_post_launch)
+    monkeypatch.setattr("sparkrun_tui.app.open_log_target", mock.Mock(side_effect=RuntimeError("no metadata")))
+    app, notes = _monitor_app(tmp_path)
+
+    async def _run():
+        async with app.run_test(size=(110, 30)) as pilot:
+            await pilot.pause(0.05)
+            app._on_recipe_picked(RecipeLaunch(options=RunOptions(recipe="demo-recipe"), label="demo-recipe"))
+            await _until(pilot, lambda: any(severity == "error" for severity, _m in notes))
+
+    asyncio.run(_run())
+    assert ("error", "Post-launch hooks of demo-recipe failed: post_exec[1] failed (exit 3)") in notes
+
+
+def test_recipe_launch_never_runs_local_post_commands(tmp_path, monkeypatch):
+    """post_commands take the terminal; the monitor refuses them rather than run them under the TUI."""
+    pytest.importorskip("textual")
+    import asyncio
+    from sparkrun.api import RunOptions
+    from sparkrun_tui.recipes import RecipeLaunch
+
+    post_launch = mock.Mock()
+    monkeypatch.setattr("sparkrun_tui.app.run", lambda options, **kwargs: _hooked_launch_result(post_commands=["sudo x"]))
+    monkeypatch.setattr("sparkrun_tui.app.post_launch", post_launch)
+    monkeypatch.setattr("sparkrun_tui.app.open_log_target", mock.Mock(side_effect=RuntimeError("no metadata")))
+    app, notes = _monitor_app(tmp_path)
+
+    async def _run():
+        async with app.run_test(size=(110, 30)) as pilot:
+            await pilot.pause(0.05)
+            app._on_recipe_picked(RecipeLaunch(options=RunOptions(recipe="demo-recipe"), label="demo-recipe"))
+            await _until(pilot, lambda: any(severity == "error" for severity, _m in notes))
+
+    asyncio.run(_run())
+    post_launch.assert_not_called()
+    assert any("post_commands" in message and "run demo-recipe" in message for _s, message in notes)
+
+
+def test_recipe_launch_without_hooks_skips_the_lifecycle(tmp_path, monkeypatch):
+    pytest.importorskip("textual")
+    import asyncio
+    from sparkrun.api import RunOptions
+    from sparkrun_tui.recipes import RecipeLaunch
+
+    post_launch = mock.Mock()
+    monkeypatch.setattr("sparkrun_tui.app.run", lambda options, **kwargs: _hooked_launch_result())
+    monkeypatch.setattr("sparkrun_tui.app.post_launch", post_launch)
+    monkeypatch.setattr("sparkrun_tui.app.open_log_target", mock.Mock(side_effect=RuntimeError("no metadata")))
+    app, _notes = _monitor_app(tmp_path)
+
+    async def _run():
+        async with app.run_test(size=(110, 30)) as pilot:
+            await pilot.pause(0.05)
+            app._on_recipe_picked(RecipeLaunch(options=RunOptions(recipe="demo-recipe"), label="demo-recipe"))
+            await _until(pilot, lambda: app._pending_log_open is not None)
+            await _until(pilot, lambda: app.background_work.descriptions() == [])
+
+    asyncio.run(_run())
+    post_launch.assert_not_called()
+
+
+def test_quit_during_a_launch_asks_first(tmp_path, monkeypatch):
+    pytest.importorskip("textual")
+    import asyncio
+    import threading
+    from sparkrun.api import RunOptions
+    from sparkrun_tui.recipes import RecipeLaunch
+    from textual.widgets import Static
+    from sparkrun_tui.app import QuitWhileBusyScreen
+
+    entered = threading.Event()
+    release = threading.Event()
+
+    def _slow_run(options, **_kwargs):
+        entered.set()
+        assert release.wait(5), "test did not release the launch"
+        return _launched_result(dry_run=True)
+
+    monkeypatch.setattr("sparkrun_tui.app.run", _slow_run)
+    app, _notes = _monitor_app(tmp_path)
+
+    async def _run():
+        async with app.run_test(size=(110, 30)) as pilot:
+            await pilot.pause(0.05)
+            try:
+                app._on_recipe_picked(RecipeLaunch(options=RunOptions(recipe="demo-recipe"), label="demo-recipe"))
+                assert await asyncio.to_thread(entered.wait, 3)
+                await pilot.press("q")
+                await pilot.pause(0.1)
+                assert isinstance(app.screen, QuitWhileBusyScreen)
+                assert "the launch of demo-recipe" in str(app.screen.query_one("#quit-busy", Static).content)
+                # ctrl+q is a priority binding that reaches action_quit too: one dialog.
+                await pilot.press("ctrl+q")
+                await pilot.pause(0.1)
+                assert len([s for s in app.screen_stack if isinstance(s, QuitWhileBusyScreen)]) == 1
+                # Keep monitoring is the focused default.
+                await pilot.press("enter")
+                await pilot.pause(0.1)
+                assert not isinstance(app.screen, QuitWhileBusyScreen)
+                assert app.is_running
+
+                await pilot.press("q")
+                await pilot.pause(0.1)
+                await pilot.click("#quit-confirm")
+                await pilot.pause(0.1)
+                assert app._exit
+            finally:
+                release.set()
+
+    asyncio.run(_run())
+
+
+def test_quit_without_work_in_flight_exits_at_once(tmp_path):
+    pytest.importorskip("textual")
+    import asyncio
+
+    app, _notes = _monitor_app(tmp_path)
+
+    async def _run():
+        async with app.run_test(size=(110, 30)) as pilot:
+            await pilot.pause(0.05)
+            await pilot.press("q")
+            await pilot.pause(0.1)
+            assert app._exit
+
+    asyncio.run(_run())
+
+
+def test_exit_names_the_launch_the_shell_waits_for_and_late_results_go_to_stderr(tmp_path, monkeypatch, capsys):
+    """After the screen is restored the shell says what it is waiting on; the late outcome must not raise."""
+    pytest.importorskip("textual")
+    import asyncio
+    import threading
+    from sparkrun.api import RunOptions
+    from sparkrun_tui.recipes import RecipeLaunch
+
+    entered = threading.Event()
+    release = threading.Event()
+    finished = threading.Event()
+    worker_errors: list[BaseException] = []
+
+    def _slow_run(options, **_kwargs):
+        entered.set()
+        assert release.wait(10), "test did not release the launch"
+        return _launched_result()
+
+    monkeypatch.setattr("sparkrun_tui.app.run", _slow_run)
+    monkeypatch.setattr("sparkrun_tui.app.open_log_target", mock.Mock(side_effect=RuntimeError("no metadata")))
+    app, _notes = _monitor_app(tmp_path)
+    original_post = app._run_post_launch
+
+    def _post(result, launch):
+        try:
+            original_post(result, launch)
+        except BaseException as error:  # noqa: BLE001 - recorded for the assertion below, then re-raised
+            worker_errors.append(error)
+            raise
+        finally:
+            finished.set()
+
+    app._run_post_launch = _post  # type: ignore[method-assign]
+
+    async def _auto(pilot):
+        app._on_recipe_picked(RecipeLaunch(options=RunOptions(recipe="demo-recipe"), label="demo-recipe"))
+        assert await asyncio.to_thread(entered.wait, 3)
+        app.exit()
+
+    async def _run():
+        await app.run_async(headless=True, size=(110, 30), auto_pilot=_auto)
+        # run_async has returned: the screen is gone and the launch still runs.
+        assert "Waiting for the launch of demo-recipe to finish..." in capsys.readouterr().err
+        release.set()
+        assert await asyncio.to_thread(finished.wait, 5)
+
+    try:
+        asyncio.run(_run())
+    finally:
+        release.set()
+    assert worker_errors == []
+    assert "Launched demo-recipe as sparkrun_aa_bb" in capsys.readouterr().err
+
+
+def test_report_from_thread_falls_back_to_stderr_when_the_app_is_gone(tmp_path, capsys):
+    pytest.importorskip("textual")
+    app, notes = _monitor_app(tmp_path)
+    app._report_from_thread("Stop failed for x: boom", severity="error")
+    assert notes == []
+    assert "Stop failed for x: boom" in capsys.readouterr().err
+
+
+def test_cluster_monitor_refresh_tick_after_shutdown_is_a_no_op(tmp_path):
+    """Textual prunes the screens before it closes the interval timers.
+
+    A refresh tick landing in that window queried a pruned ``#host-table`` and
+    raised NoMatches out of shutdown (seen on CI as a flaky monitor test).
+    """
+    pytest.importorskip("textual")
+    import asyncio
+
+    from sparkrun_tui.app import ClusterMonitorApp
+
+    act = HostActivity(host="h1", telemetry=_gb10_sample())
+    app = ClusterMonitorApp(_FakeLiveMonitorSession(MonitorFrame(hosts=(act,))), ["h1"], interval=1, cache_dir=str(tmp_path))
+
+    async def _run():
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause(0.05)
+
+    asyncio.run(_run())
+    assert not app.is_running
+    app._refresh()

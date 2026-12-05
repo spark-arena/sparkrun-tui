@@ -21,3 +21,10 @@ modules are adapted as sparkrun_tui.metrics and sparkrun_tui.recipes.
 The development environment workflow is adapted from OCI Relay,
 Copyright 2026 Spark Arena, under the Apache License, Version 2.0.
 Source: https://github.com/spark-arena/oci-relay
+
+The UI and UI regression tests were subsequently synchronized with the Sparkrun
+0.4.3 checkout at revision 8913c94df03420c87d8107961c085d60e9a76661.
+This synchronization includes scheduler-plan reuse, recipe trust disclosure and
+plain-text rendering, post-launch lifecycle handling, background-work tracking,
+and shutdown guards. Plugin-local imports, the public application-profile API,
+and the sparkrun tui command/title are retained.
